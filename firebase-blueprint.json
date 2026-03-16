@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "Property": {
+      "title": "Property",
+      "description": "Real estate listing in Sochi or Russia",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Listing title" },
+        "description": { "type": "string", "description": "Detailed description" },
+        "price": { "type": "number", "description": "Price in RUB" },
+        "location": { "type": "string", "description": "Address or area in Sochi" },
+        "district": { "type": "string", "description": "Specific district for geotargeting" },
+        "type": { "type": "string", "enum": ["Apartment", "House", "Land", "Commercial"], "description": "Property type" },
+        "status": { "type": "string", "enum": ["Draft", "Published", "Sold"], "description": "Listing status" },
+        "agentId": { "type": "string", "description": "ID of the AI agent managing this" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "platforms": { "type": "array", "items": { "type": "string" }, "description": "Platforms where this is published" }
+      },
+      "required": ["title", "price", "location", "type", "agentId"]
+    },
+    "MarketData": {
+      "title": "Market Insights",
+      "description": "Regional market trends for AI adaptation",
+      "type": "object",
+      "properties": {
+        "region": { "type": "string" },
+        "district": { "type": "string" },
+        "avgPricePerM2": { "type": "number" },
+        "demandLevel": { "type": "string", "enum": ["Low", "Medium", "High", "Extreme"] },
+        "supplyCount": { "type": "number" },
+        "trends": { "type": "string", "description": "Textual description of current market trends" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["region", "avgPricePerM2", "demandLevel"]
+    },
+    "Agent": {
+      "title": "AI Agent",
+      "description": "Autonomous AI Realtor",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Agent name" },
+        "specialization": { "type": "string", "description": "Area of expertise (e.g., Luxury Sochi, Budget Adler)" },
+        "personality": { "type": "string", "description": "Tone of voice for negotiations" },
+        "status": { "type": "string", "enum": ["Active", "Idle", "Negotiating"], "description": "Current status" },
+        "stats": { "type": "object", "properties": {
+          "listingsCount": { "type": "number" },
+          "dealsClosed": { "type": "number" }
+        }}
+      },
+      "required": ["name", "specialization"]
+    },
+    "Chat": {
+      "title": "Negotiation Chat",
+      "description": "Chat between AI Agent and potential client",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "messages": { "type": "array", "items": {
+          "type": "object",
+          "properties": {
+            "role": { "type": "string", "enum": ["agent", "client"] },
+            "text": { "type": "string" },
+            "timestamp": { "type": "string", "format": "date-time" }
+          }
+        }},
+        "status": { "type": "string", "enum": ["Open", "Closed", "Deal"] }
+      },
+      "required": ["propertyId", "agentId", "clientName"]
+    }
+  },
+  "firestore": {
+    "/properties/{propertyId}": { "schema": "Property", "description": "Real estate listings" },
+    "/agents/{agentId}": { "schema": "Agent", "description": "AI Realtor profiles" },
+    "/chats/{chatId}": { "schema": "Chat", "description": "Negotiation history" },
+    "/market_data/{marketId}": { "schema": "MarketData", "description": "Regional market analytics" }
+  }
+}

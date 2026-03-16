@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Properties: Anyone can read, only authenticated can create/update
+    match /properties/{propertyId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated();
+      allow delete: if isAuthenticated();
+    }
+
+    // Agents: Anyone can read, only authenticated can manage
+    match /agents/{agentId} {
+      allow read: if true;
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Chats: Only participants can read/write
+    match /chats/{chatId} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "SochiAI Realtor",
+  "description": "Autonomous AI real estate agents for the Russian market, specializing in Sochi. Automated listings and client negotiations.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
