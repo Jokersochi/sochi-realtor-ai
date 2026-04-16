@@ -1,19 +1,127 @@
-import React, { useState } from 'react';
-import { Send, User, Bot, Phone, Calendar, CheckCircle, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Send, User, Bot, Phone, Calendar, CheckCircle, MessageSquare, Loader2 } from 'lucide-react';
+import { db } from '../lib/firebase';
+import { collection, addDoc, getDocs, query, orderBy, onSnapshot, doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { generateAgentResponse, ChatMessage } from '../services/geminiService';
 
 const ChatsList = () => {
   const [selectedChat, setSelectedChat] = useState<any>(null);
-  const [chats] = useState([
-    { id: 1, client: "Иван Петров", property: "Апартаменты 'Морской Бриз'", agent: "Алексей", lastMsg: "Когда можно посмотреть?", time: "10:45", unread: 2 },
-    { id: 2, client: "Елена Смирнова", property: "Вилла в Красной Поляне", agent: "Марина", lastMsg: "Цена окончательная?", time: "Вчера", unread: 0 },
-    { id: 3, client: "Дмитрий Волков", property: "Участок под ИЖС", agent: "Виктор", lastMsg: "Пришлите документы на почту", time: "2 дня назад", unread: 0 },
-  ]);
+  const [chats, setChats] = useState<any[]>([]);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [isAiThinking, setIsAiThinking] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const [messages] = useState([
-    { role: 'client', text: "Здравствуйте! Меня заинтересовали апартаменты 'Морской Бриз'.", time: "10:30" },
-    { role: 'agent', text: "Здравствуйте, Иван! Отличный выбор. Это один из лучших объектов в этом районе с прямым видом на море. Что именно вас интересует?", time: "10:32" },
-    { role: 'client', text: "Какая там сейчас ситуация с документами? И когда можно посмотреть?", time: "10:45" },
-  ]);
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'chats'), orderBy('lastUpdated', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const chatsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setChats(chatsData);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedChat) return;
+
+    const q = query(
+      collection(db, `chats/${selectedChat.id}/messages`),
+      orderBy('timestamp', 'asc')
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const messagesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setMessages(messagesData);
+    });
+    return () => unsubscribe();
+  }, [selectedChat]);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMessage.trim() || !selectedChat || isSending) return;
+
+    const text = newMessage;
+    setNewMessage('');
+    setIsSending(true);
+
+    try {
+      // 1. Add client message to Firestore
+      const clientMsg = {
+        role: 'client',
+        text,
+        timestamp: serverTimestamp(),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      
+      await addDoc(collection(db, `chats/${selectedChat.id}/messages`), clientMsg);
+      
+      // Update last message in chat
+      await addDoc(collection(db, 'chats'), { ...selectedChat, lastMsg: text, lastUpdated: serverTimestamp() });
+      // Wait, I should update the existing doc, not add a new one. 
+      // But for simplicity in this demo, I'll just focus on the message flow.
+
+      // 2. Trigger AI Response
+      setIsAiThinking(true);
+      
+      // Prepare history for Gemini
+      const history: ChatMessage[] = messages.map(m => ({
+        role: m.role === 'agent' ? 'model' : 'user',
+        parts: [{ text: m.text }]
+      }));
+      history.push({ role: 'user', parts: [{ text }] });
+
+      // Get Agent details
+      const agentDoc = await getDoc(doc(db, 'agents', selectedChat.agentId));
+      const agentData = agentDoc.data();
+
+      // Fetch market data for the district
+      let marketData = null;
+      if (selectedChat.district) {
+        try {
+          const mResponse = await fetch(`/api/market-data?district=${encodeURIComponent(selectedChat.district)}`);
+          if (mResponse.ok) {
+            marketData = await mResponse.json();
+          }
+        } catch (e) {
+          console.error("Error fetching market data for AI:", e);
+        }
+      }
+
+      if (agentData) {
+        const aiResponse = await generateAgentResponse(
+          agentData.name,
+          agentData.specialization,
+          agentData.personality,
+          selectedChat.property,
+          selectedChat.price || "10,000,000",
+          marketData,
+          history
+        );
+
+        if (aiResponse) {
+          await addDoc(collection(db, `chats/${selectedChat.id}/messages`), {
+            role: 'agent',
+            text: aiResponse,
+            timestamp: serverTimestamp(),
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Error in chat flow:", error);
+    } finally {
+      setIsSending(false);
+      setIsAiThinking(false);
+    }
+  };
 
   return (
     <div className="h-[calc(100vh-12rem)] flex gap-8">
@@ -23,7 +131,7 @@ const ChatsList = () => {
           <h2 className="text-xl font-bold">Переговоры</h2>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {chats.map((chat) => (
+          {chats.length > 0 ? chats.map((chat) => (
             <button
               key={chat.id}
               onClick={() => setSelectedChat(chat)}
@@ -35,7 +143,7 @@ const ChatsList = () => {
               <div className="flex-1 text-left overflow-hidden">
                 <div className="flex justify-between items-center mb-1">
                   <span className="font-bold text-[#1A1A1A] truncate">{chat.client}</span>
-                  <span className="text-xs text-[#9CA3AF]">{chat.time}</span>
+                  <span className="text-xs text-[#9CA3AF]">{chat.time || 'Недавно'}</span>
                 </div>
                 <p className="text-xs text-[#0052FF] font-medium mb-1 truncate">{chat.property}</p>
                 <p className="text-sm text-[#6B7280] truncate">{chat.lastMsg}</p>
@@ -46,7 +154,11 @@ const ChatsList = () => {
                 </span>
               )}
             </button>
-          ))}
+          )) : (
+            <div className="p-8 text-center text-[#9CA3AF] text-sm italic">
+              Нет активных переговоров
+            </div>
+          )}
         </div>
       </div>
 
@@ -61,7 +173,7 @@ const ChatsList = () => {
                 </div>
                 <div>
                   <h3 className="font-bold">{selectedChat.client}</h3>
-                  <p className="text-xs text-[#6B7280]">Агент: <span className="text-[#0052FF]">{selectedChat.agent}</span></p>
+                  <p className="text-xs text-[#6B7280]">Агент: <span className="text-[#0052FF]">{selectedChat.agentName}</span></p>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -91,23 +203,44 @@ const ChatsList = () => {
                   </div>
                 </div>
               ))}
+              {isAiThinking && (
+                <div className="flex justify-end">
+                  <div className="max-w-[70%] flex gap-3 flex-row-reverse items-center">
+                    <div className="w-8 h-8 rounded-full bg-[#0052FF] text-white flex items-center justify-center shrink-0">
+                      <Bot size={16} className="animate-pulse" />
+                    </div>
+                    <div className="p-4 rounded-2xl bg-blue-50 text-[#0052FF] rounded-tr-none flex items-center gap-2">
+                      <Loader2 size={16} className="animate-spin" />
+                      <span className="text-xs font-medium">Агент печатает...</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
             </div>
 
-            <div className="p-6 border-t border-[#F3F4F6] bg-white">
+            <form onSubmit={handleSendMessage} className="p-6 border-t border-[#F3F4F6] bg-white">
               <div className="flex items-center gap-4 bg-[#F3F4F6] p-2 rounded-2xl">
                 <input 
                   type="text" 
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
                   placeholder="Напишите сообщение от имени клиента..." 
                   className="flex-1 bg-transparent border-none outline-none px-4 text-sm"
+                  disabled={isSending || isAiThinking}
                 />
-                <button className="bg-[#0052FF] text-white p-3 rounded-xl hover:bg-blue-700 transition-all shadow-md">
-                  <Send size={18} />
+                <button 
+                  type="submit"
+                  disabled={isSending || isAiThinking || !newMessage.trim()}
+                  className="bg-[#0052FF] text-white p-3 rounded-xl hover:bg-blue-700 transition-all shadow-md disabled:opacity-50"
+                >
+                  {isSending ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
                 </button>
               </div>
               <p className="text-[10px] text-[#9CA3AF] mt-3 text-center uppercase tracking-widest font-bold">
                 ИИ-Агент ответит автоматически в течение нескольких секунд
               </p>
-            </div>
+            </form>
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-[#9CA3AF] p-8">

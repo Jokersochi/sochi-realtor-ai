@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Shield, Zap, MessageCircle, MoreVertical, X, Loader2 } from 'lucide-react';
+import { Plus, Shield, Zap, MessageCircle, MoreVertical, X, Loader2, Sparkles, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db } from '../lib/firebase';
 import { collection, addDoc, getDocs, query } from 'firebase/firestore';
+import { suggestPersonality } from '../services/geminiService';
 
 const AgentsList = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSuggesting, setIsSuggesting] = useState(false);
   const [agents, setAgents] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -36,7 +39,7 @@ const AgentsList = () => {
     try {
       const newAgent = {
         ...formData,
-        status: 'Active',
+        status: 'Idle',
         stats: {
           listingsCount: 0,
           dealsClosed: 0
@@ -59,6 +62,27 @@ const AgentsList = () => {
     }
   };
 
+  const handleSuggestPersonality = async () => {
+    if (!formData.specialization.trim()) {
+      alert("Сначала укажите специализацию агента");
+      return;
+    }
+    setIsSuggesting(true);
+    const suggestion = await suggestPersonality(formData.specialization, formData.personality);
+    if (suggestion) {
+      setFormData(prev => ({ ...prev, personality: suggestion.trim() }));
+    }
+    setIsSuggesting(false);
+  };
+
+  const filteredAgents = agents.filter(agent => {
+    const query = searchQuery.toLowerCase();
+    return (
+      agent.name.toLowerCase().includes(query) ||
+      agent.specialization.toLowerCase().includes(query)
+    );
+  });
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
@@ -75,21 +99,46 @@ const AgentsList = () => {
         </button>
       </div>
 
+      <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-white p-4 rounded-2xl border border-[#E5E7EB] shadow-sm">
+        <div className="relative w-full md:w-96">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9CA3AF]" size={20} />
+          <input
+            type="text"
+            placeholder="Поиск по имени или специализации..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-12 pr-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl outline-none focus:border-[#0052FF] transition-all"
+          />
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {agents.length > 0 ? agents.map((agent) => (
-          <div key={agent.id} className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm overflow-hidden hover:shadow-md transition-all group">
+        {filteredAgents.length > 0 ? filteredAgents.map((agent) => (
+          <div key={agent.id} className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm overflow-hidden hover:shadow-lg hover:scale-[1.02] transition-all duration-300 group">
             <div className="p-6">
               <div className="flex items-start justify-between mb-6">
-                <div className="w-14 h-14 bg-gradient-to-br from-[#0052FF] to-[#7C3AED] rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-inner">
-                  {agent.name[0]}
+                <div className="w-14 h-14 bg-[#F3F4F6] rounded-2xl flex items-center justify-center overflow-hidden border border-[#E5E7EB] shadow-inner">
+                  <img 
+                    src={`https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(agent.name + agent.specialization)}&backgroundColor=b6e3f4,c0aede,d1d4f9`} 
+                    alt={agent.name}
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                  <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                     agent.status === 'Active' ? 'bg-emerald-100 text-emerald-700' :
                     agent.status === 'Negotiating' ? 'bg-amber-100 text-amber-700' :
+                    agent.status === 'Idle' ? 'bg-blue-100 text-blue-700' :
                     'bg-gray-100 text-gray-700'
                   }`}>
-                    {agent.status}
+                    <span className={`w-1.5 h-1.5 rounded-full ${
+                      agent.status === 'Active' ? 'bg-emerald-500 animate-pulse' :
+                      agent.status === 'Negotiating' ? 'bg-amber-500 animate-pulse' :
+                      agent.status === 'Idle' ? 'bg-blue-500' :
+                      'bg-gray-500'
+                    }`} />
+                    {agent.status || 'Idle'}
                   </span>
                   <button className="p-2 text-[#9CA3AF] hover:bg-[#F3F4F6] rounded-lg transition-all">
                     <MoreVertical size={18} />
@@ -127,7 +176,7 @@ const AgentsList = () => {
           </div>
         )) : (
           <div className="col-span-full py-20 text-center text-[#9CA3AF]">
-            Пока нет созданных агентов. Нажмите "Создать агента", чтобы начать.
+            {searchQuery ? 'Агенты не найдены по вашему запросу.' : 'Пока нет созданных агентов. Нажмите "Создать агента", чтобы начать.'}
           </div>
         )}
       </div>
@@ -186,7 +235,18 @@ const AgentsList = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold text-[#6B7280]">Характер / Тон общения</label>
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-semibold text-[#6B7280]">Характер / Тон общения</label>
+                      <button
+                        type="button"
+                        onClick={handleSuggestPersonality}
+                        disabled={isSuggesting || !formData.specialization.trim()}
+                        className="flex items-center gap-1.5 text-xs font-bold text-[#0052FF] hover:text-blue-700 transition-all disabled:opacity-50"
+                      >
+                        {isSuggesting ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                        {formData.personality ? 'Улучшить ИИ' : 'Предложить ИИ'}
+                      </button>
+                    </div>
                     <textarea
                       required
                       rows={3}
