@@ -17,8 +17,8 @@ export const generateAgentResponse = async (
   history: ChatMessage[]
 ) => {
   try {
-    const model = "gemini-3-flash-preview";
-    
+    const model = "gemini-2.0-flash";
+
     let marketContext = "";
     if (marketData) {
       marketContext = `
@@ -62,7 +62,7 @@ export const generateAgentResponse = async (
 
 export const suggestPersonality = async (specialization: string, currentPersonality?: string) => {
   try {
-    const model = "gemini-3-flash-preview";
+    const model = "gemini-2.0-flash";
     let prompt = `Предложи подходящий характер и тон общения (personality) для ИИ-агента по недвижимости, чья специализация: "${specialization}". 
     Ответ должен быть кратким (1-2 предложения), описывающим стиль общения и ключевые черты. Отвечай на русском языке.`;
 
