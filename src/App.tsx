@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { 
   Building2, 
   Users, 
@@ -12,7 +13,7 @@ import {
   Menu,
   X
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -31,6 +32,30 @@ type View = 'dashboard' | 'agents' | 'properties' | 'chats';
 export default function App() {
   const [activeView, setActiveView] = useState<View>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const mainContentRef = useRef<HTMLDivElement>(null);
+
+  const navigateToView = (view: View) => {
+    const update = () => {
+      flushSync(() => setActiveView(view));
+    };
+
+    const routeFocusToHeading = () => {
+      const heading = mainContentRef.current?.querySelector('h1');
+      if (heading instanceof HTMLElement) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    };
+
+    if (!document.startViewTransition) {
+      update();
+      routeFocusToHeading();
+      return;
+    }
+
+    const transition = document.startViewTransition(update);
+    transition.finished.finally(routeFocusToHeading);
+  };
 
   const navItems = [
     { id: 'dashboard', label: 'Панель управления', icon: LayoutDashboard },
@@ -66,7 +91,7 @@ export default function App() {
           {navItems.map((item) => (
             <button
               key={item.id}
-              onClick={() => setActiveView(item.id as View)}
+              onClick={() => navigateToView(item.id as View)}
               className={cn(
                 "w-full flex items-center gap-4 p-3 rounded-xl transition-all duration-200 group",
                 activeView === item.id 
@@ -122,21 +147,11 @@ export default function App() {
         </header>
 
         {/* View Content */}
-        <div className="flex-1 overflow-y-auto p-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeView}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.2 }}
-            >
-              {activeView === 'dashboard' && <Dashboard />}
-              {activeView === 'agents' && <AgentsList />}
-              {activeView === 'properties' && <PropertiesList />}
-              {activeView === 'chats' && <ChatsList />}
-            </motion.div>
-          </AnimatePresence>
+        <div ref={mainContentRef} className="app-scroller flex-1 overflow-y-auto p-8">
+          {activeView === 'dashboard' && <Dashboard />}
+          {activeView === 'agents' && <AgentsList />}
+          {activeView === 'properties' && <PropertiesList />}
+          {activeView === 'chats' && <ChatsList />}
         </div>
       </main>
     </div>

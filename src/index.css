@@ -23,20 +23,56 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
+/* Cross-browser scrollbar styling (modern-web-guidance) */
+.app-scroller {
+  --scrollbar-thumb: #e5e7eb;
+  --scrollbar-track: transparent;
+
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+@supports not (scrollbar-color: auto) {
+  .app-scroller::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .app-scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  .app-scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
+  }
+
+  .app-scroller::-webkit-scrollbar-thumb:hover {
+    background: #d1d5db;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: #E5E7EB;
-  border-radius: 10px;
+/* Same-document view transitions for SPA navigation (modern-web-guidance) */
+@keyframes view-fade-in {
+  from { opacity: 0; }
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #D1D5DB;
+@keyframes view-fade-out {
+  to { opacity: 0; }
+}
+
+::view-transition-old(root) {
+  animation: view-fade-out 0.2s ease-out forwards;
+}
+
+::view-transition-new(root) {
+  animation: view-fade-in 0.2s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
