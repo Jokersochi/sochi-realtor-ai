@@ -27,3 +27,6 @@ The Vite config injects this into the frontend bundle. Without a valid key, AI f
 - The `/api/publish` and `/api/market-data` endpoints are fully mocked in `server.ts` — no external real estate platform integration exists.
 - There are no automated tests in this repo (no test framework or test files).
 - The `lint` script is TypeScript type-checking only (`tsc --noEmit`); there is no ESLint config.
+- The **Объекты** view renders from hardcoded seed rows in `PropertiesList.tsx`; only agents are fetched from Firestore on mount. Publishing a draft listing calls the mocked `POST /api/publish` and updates local UI state.
+- Firestore security rules may block create/update/delete unless Firebase Auth is configured; read-only UI flows and Express mock APIs work without auth.
+- For automated UI checks in this VM, headless Chrome is available at `/usr/bin/google-chrome` (Puppeteer can use `puppeteer-core` without a bundled Chromium download).
