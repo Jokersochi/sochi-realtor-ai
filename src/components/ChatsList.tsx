@@ -128,7 +128,7 @@ const ChatsList = () => {
       {/* Sidebar Chats */}
       <div className="w-96 bg-white rounded-2xl border border-[#E5E7EB] shadow-sm overflow-hidden flex flex-col">
         <div className="p-6 border-b border-[#F3F4F6]">
-          <h2 className="text-xl font-bold">Переговоры</h2>
+          <h1 className="text-xl font-bold">Переговоры</h1>
         </div>
         <div className="flex-1 overflow-y-auto">
           {chats.length > 0 ? chats.map((chat) => (
