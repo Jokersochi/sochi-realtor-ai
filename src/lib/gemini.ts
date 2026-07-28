@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
-export const realtorModel = "gemini-2.0-flash";
+export const realtorModel = "gemini-3.6-flash";
 
 export async function generatePropertyDescription(details: any, marketContext?: any) {
   const marketInfo = marketContext ? `
