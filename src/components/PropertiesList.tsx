@@ -3,7 +3,7 @@ import { Plus, MapPin, Tag, Share2, ExternalLink, Trash2, X, Loader2, Edit, Mess
 import { motion, AnimatePresence } from 'motion/react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { db } from '../lib/firebase';
-import { collection, addDoc, getDocs, query, serverTimestamp, deleteDoc, doc, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, serverTimestamp, deleteDoc, doc, updateDoc, onSnapshot, orderBy } from 'firebase/firestore';
 
 const PropertiesList = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -26,12 +26,7 @@ const PropertiesList = () => {
   const [filterType, setFilterType] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
   const [filterDistrict, setFilterDistrict] = useState('All');
-  const [properties, setProperties] = useState([
-    { id: '1', title: "Апартаменты 'Морской Бриз'", price: "12,500,000", location: "Сочи, ул. Курортный проспект", district: "Центральный", type: "Apartment", status: "Published", platforms: ["Avito", "Cian"], agentId: '' },
-    { id: '2', title: "Вилла в Красной Поляне", price: "85,000,000", location: "Эсто-Садок, ул. Березовая", district: "Красная Поляна", type: "House", status: "Published", platforms: ["Cian"], agentId: '' },
-    { id: '3', title: "Участок под ИЖС", price: "4,200,000", location: "Хоста, мкрн. Светлый", district: "Хоста", type: "Land", status: "Draft", platforms: [], agentId: '' },
-    { id: '4', title: "Офис в центре Сочи", price: "25,000,000", location: "Сочи, ул. Навагинская", district: "Центральный", type: "Commercial", status: "Published", platforms: ["Avito"], agentId: '' },
-  ]);
+  const [properties, setProperties] = useState<any[]>([]);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -59,6 +54,17 @@ const PropertiesList = () => {
       }
     };
     fetchAgents();
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, 'properties'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      setProperties(data);
+    }, (error) => {
+      console.error("Error fetching properties:", error);
+    });
+    return () => unsubscribe();
   }, []);
 
   const fetchMarketData = async (district: string) => {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, User, Bot, Phone, Calendar, CheckCircle, MessageSquare, Loader2 } from 'lucide-react';
 import { db } from '../lib/firebase';
-import { collection, addDoc, getDocs, query, orderBy, onSnapshot, doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, orderBy, onSnapshot, doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { generateAgentResponse, ChatMessage } from '../services/geminiService';
 
 const ChatsList = () => {
@@ -63,10 +63,7 @@ const ChatsList = () => {
       
       await addDoc(collection(db, `chats/${selectedChat.id}/messages`), clientMsg);
       
-      // Update last message in chat
-      await addDoc(collection(db, 'chats'), { ...selectedChat, lastMsg: text, lastUpdated: serverTimestamp() });
-      // Wait, I should update the existing doc, not add a new one. 
-      // But for simplicity in this demo, I'll just focus on the message flow.
+      await updateDoc(doc(db, 'chats', selectedChat.id), { lastMsg: text, lastUpdated: serverTimestamp() });
 
       // 2. Trigger AI Response
       setIsAiThinking(true);
@@ -113,6 +110,7 @@ const ChatsList = () => {
             timestamp: serverTimestamp(),
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
           });
+          await updateDoc(doc(db, 'chats', selectedChat.id), { lastMsg: aiResponse, lastUpdated: serverTimestamp() });
         }
       }
     } catch (error) {

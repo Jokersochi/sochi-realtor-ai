@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
+const realtorModel = "gemini-3.6-flash";
 
 export interface ChatMessage {
   role: 'user' | 'model';
@@ -17,8 +18,6 @@ export const generateAgentResponse = async (
   history: ChatMessage[]
 ) => {
   try {
-    const model = "gemini-3-flash-preview";
-    
     let marketContext = "";
     if (marketData) {
       marketContext = `
@@ -45,7 +44,7 @@ export const generateAgentResponse = async (
     `;
 
     const response = await ai.models.generateContent({
-      model,
+      model: realtorModel,
       contents: history,
       config: {
         systemInstruction,
@@ -62,7 +61,6 @@ export const generateAgentResponse = async (
 
 export const suggestPersonality = async (specialization: string, currentPersonality?: string) => {
   try {
-    const model = "gemini-3-flash-preview";
     let prompt = `Предложи подходящий характер и тон общения (personality) для ИИ-агента по недвижимости, чья специализация: "${specialization}". 
     Ответ должен быть кратким (1-2 предложения), описывающим стиль общения и ключевые черты. Отвечай на русском языке.`;
 
@@ -74,7 +72,7 @@ export const suggestPersonality = async (specialization: string, currentPersonal
     }
 
     const response = await ai.models.generateContent({
-      model,
+      model: realtorModel,
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: {
         temperature: 0.8,
